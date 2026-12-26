@@ -463,6 +463,7 @@ function updateTotals() {
 }
 
 function setResult(val) {
+  stopTimer();
   const test = getTest();
   state.results[test.id] = state.results[test.id] === val ? null : val;
   saveState();
