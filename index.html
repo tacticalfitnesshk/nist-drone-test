@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>NIST Drone Score Sheets (L1–L3)</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1>NIST Aerial Drone Score Sheet</h1>
+      <div class="topbar-actions">
+        <button id="btn-new" class="icon-btn" type="button">+ New</button>
+        <button id="btn-menu" class="icon-btn" type="button">Saved / Export</button>
+      </div>
+    </div>
+    <div class="level-select-wrap">
+      <select id="level-select" class="level-select" aria-label="Select NIST Test Level">
+        <option value="level1">Level 1 | Open Lane — Basic Proficiency</option>
+        <option value="level2">Level 2 | Open Lane — Maneuvering Only</option>
+        <option value="level3_pay">Level 3 | Open Lane — Payload Functionality</option>
+        <option value="level3_open">Level 3 | Open Area — Scorable Scenarios</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Collapsible Header Metadata -->
+    <section class="card">
+      <div id="meta-toggle" class="card-header">
+        <span id="meta-summary">Pilot &amp; Environment Details</span>
+        <span id="meta-arrow">▼</span>
+      </div>
+      <div id="meta-body" class="card-body hidden">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="f-lastName">Pilot Last Name</label>
+            <input id="f-lastName" type="text" placeholder="Last Name" />
+          </div>
+          <div class="form-field">
+            <label for="f-firstName">Pilot First Name</label>
+            <input id="f-firstName" type="text" placeholder="First Name" />
+          </div>
+          <div class="form-field full">
+            <label for="f-org">Pilot Organization</label>
+            <input id="f-org" type="text" placeholder="Organization / Team" />
+          </div>
+          <div class="form-field">
+            <label for="f-make">Drone Make</label>
+            <input id="f-make" type="text" placeholder="e.g. DJI" />
+          </div>
+          <div class="form-field">
+            <label for="f-model">Drone Model</label>
+            <input id="f-model" type="text" placeholder="e.g. Mavic 3T" />
+          </div>
+          <div class="form-field">
+            <label for="f-facility">Facility Location</label>
+            <input id="f-facility" type="text" placeholder="Location" />
+          </div>
+          <div class="form-field">
+            <label for="f-date">Date</label>
+            <input id="f-date" type="date" />
+          </div>
+          <div class="form-field">
+            <label for="f-team">Team #</label>
+            <input id="f-team" type="text" placeholder="Team #" />
+          </div>
+          <div class="form-field">
+            <label for="f-proctor">Proctor Name</label>
+            <input id="f-proctor" type="text" placeholder="Proctor" />
+          </div>
+          <div class="form-field">
+            <label for="f-bucket">Bucket Diam.</label>
+            <select id="f-bucket">
+              <option value="4 IN (10 CM)">4 IN (10 CM)</option>
+              <option value="8 IN (20 CM)" selected>8 IN (20 CM)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-spacing">Lane Spacing (S)</label>
+            <select id="f-spacing">
+              <option value="5 FT (1.5 M)">5 FT (1.5 M)</option>
+              <option value="10 FT (3 M)" selected>10 FT (3 M)</option>
+              <option value="20 FT (6 M)">20 FT (6 M)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-visibility">Visibility</label>
+            <select id="f-visibility">
+              <option value="LIGHTED 300+ LUX" selected>Lighted (300+ LUX)</option>
+              <option value="DIM 1-300 LUX">Dim (1–300 LUX)</option>
+              <option value="DARK < 1 LUX">Dark (&lt; 1 LUX)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-view">Pilot View</label>
+            <select id="f-view">
+              <option value="LINE OF SIGHT" selected>Line of Sight</option>
+              <option value="INTERFACE ONLY">Interface Only (Mandatory VO)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-windAvg">Wind Avg (MPH)</label>
+            <input id="f-windAvg" type="number" inputmode="decimal" placeholder="0" />
+          </div>
+          <div class="form-field">
+            <label for="f-windGust">Wind Gusts (MPH)</label>
+            <input id="f-windGust" type="number" inputmode="decimal" placeholder="0" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Test Tabs -->
+    <nav id="test-tabs" class="tabs-scroll" aria-label="Test Sections"></nav>
+
+    <!-- Active Test Banner + Timer -->
+    <section class="test-banner">
+      <div class="test-info">
+        <h2 id="test-title">POSITION</h2>
+        <p id="test-note">Capture 1 image of each bucket.</p>
+      </div>
+      <div class="timer-box">
+        <span id="timer-display" class="timer-display">00:00</span>
+        <button id="btn-timer-toggle" class="btn-sm btn-start" type="button">Start</button>
+        <button id="btn-timer-reset" class="btn-sm btn-reset" type="button">Reset</button>
+      </div>
+    </section>
+
+    <!-- Scoring Rows -->
+    <section id="rows-container"></section>
+  </main>
+
+  <!-- Sticky Bottom Score Bar -->
+  <footer class="bottom-bar">
+    <div class="bottom-scores">
+      <div class="score-pill">
+        <span>Alignment</span>
+        <strong id="total-align">0 / 100</strong>
+      </div>
+      <div id="acuity-pill" class="score-pill hidden">
+        <span>Acuity</span>
+        <strong id="total-acuity">0 / 100</strong>
+      </div>
+    </div>
+    <div class="pass-toggle">
+      <button id="btn-pass" class="pf-btn pass" type="button">PASS</button>
+      <button id="btn-fail" class="pf-btn fail" type="button">FAIL</button>
+    </div>
+  </footer>
+
+  <!-- Saved & Export Modal -->
+  <div id="modal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Saved Sheets &amp; Export</h3>
+        <button id="btn-close-modal" class="btn-sm btn-reset" type="button">Close</button>
+      </div>
+      <div class="export-actions">
+        <button id="btn-export-csv" class="btn-full btn-primary" type="button">Export CSV</button>
+        <button id="btn-export-json" class="btn-full" type="button">Export JSON</button>
+        <button id="btn-print" class="btn-full" type="button">Print / Save PDF</button>
+        <button id="btn-save-snapshot" class="btn-full" type="button">Save to History</button>
+      </div>
+      <h4 style="margin: 0 0 8px; font-size: 13px; color: var(--muted);">SAVED HISTORY (THIS PHONE)</h4>
+      <div id="saved-list"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
