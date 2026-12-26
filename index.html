@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#09090b" />
   <title>NIST Drone Score Sheets (L1–L3)</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
@@ -11,10 +11,11 @@
 <body>
   <header class="topbar">
     <div class="topbar-row">
-      <h1>NIST Aerial Drone Score Sheet</h1>
+      <h1 id="app-title">NIST Drone Score Sheet</h1>
       <div class="topbar-actions">
+        <button id="btn-lang" class="icon-btn" type="button">繁中</button>
         <button id="btn-new" class="icon-btn" type="button">+ New</button>
-        <button id="btn-menu" class="icon-btn" type="button">Saved / Export</button>
+        <button id="btn-menu" class="icon-btn accent" type="button">Save / Sheet</button>
       </div>
     </div>
     <div class="level-select-wrap">
@@ -24,6 +25,7 @@
         <option value="level3_pay">Level 3 | Open Lane — Payload Functionality</option>
         <option value="level3_open">Level 3 | Open Area — Scorable Scenarios</option>
       </select>
+      <button id="btn-acuity-toggle" class="acuity-toggle-btn" type="button">+ Acuity</button>
     </div>
   </header>
 
@@ -37,50 +39,50 @@
       <div id="meta-body" class="card-body hidden">
         <div class="form-grid">
           <div class="form-field">
-            <label for="f-lastName">Pilot Last Name</label>
+            <label for="f-lastName" data-i18n="lastName">Pilot Last Name</label>
             <input id="f-lastName" type="text" placeholder="Last Name" />
           </div>
           <div class="form-field">
-            <label for="f-firstName">Pilot First Name</label>
+            <label for="f-firstName" data-i18n="firstName">Pilot First Name</label>
             <input id="f-firstName" type="text" placeholder="First Name" />
           </div>
           <div class="form-field full">
-            <label for="f-org">Pilot Organization</label>
+            <label for="f-org" data-i18n="org">Pilot Organization</label>
             <input id="f-org" type="text" placeholder="Organization / Team" />
           </div>
           <div class="form-field">
-            <label for="f-make">Drone Make</label>
+            <label for="f-make" data-i18n="make">Drone Make</label>
             <input id="f-make" type="text" placeholder="e.g. DJI" />
           </div>
           <div class="form-field">
-            <label for="f-model">Drone Model</label>
+            <label for="f-model" data-i18n="model">Drone Model</label>
             <input id="f-model" type="text" placeholder="e.g. Mavic 3T" />
           </div>
           <div class="form-field">
-            <label for="f-facility">Facility Location</label>
+            <label for="f-facility" data-i18n="facility">Facility Location</label>
             <input id="f-facility" type="text" placeholder="Location" />
           </div>
           <div class="form-field">
-            <label for="f-date">Date</label>
+            <label for="f-date" data-i18n="date">Date</label>
             <input id="f-date" type="date" />
           </div>
           <div class="form-field">
-            <label for="f-team">Team #</label>
+            <label for="f-team" data-i18n="team">Team #</label>
             <input id="f-team" type="text" placeholder="Team #" />
           </div>
           <div class="form-field">
-            <label for="f-proctor">Proctor Name</label>
+            <label for="f-proctor" data-i18n="proctor">Proctor Name</label>
             <input id="f-proctor" type="text" placeholder="Proctor" />
           </div>
           <div class="form-field">
-            <label for="f-bucket">Bucket Diam.</label>
+            <label for="f-bucket" data-i18n="bucket">Bucket Diam.</label>
             <select id="f-bucket">
               <option value="4 IN (10 CM)">4 IN (10 CM)</option>
               <option value="8 IN (20 CM)" selected>8 IN (20 CM)</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="f-spacing">Lane Spacing (S)</label>
+            <label for="f-spacing" data-i18n="spacing">Lane Spacing (S)</label>
             <select id="f-spacing">
               <option value="5 FT (1.5 M)">5 FT (1.5 M)</option>
               <option value="10 FT (3 M)" selected>10 FT (3 M)</option>
@@ -88,7 +90,7 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="f-visibility">Visibility</label>
+            <label for="f-visibility" data-i18n="visibility">Visibility</label>
             <select id="f-visibility">
               <option value="LIGHTED 300+ LUX" selected>Lighted (300+ LUX)</option>
               <option value="DIM 1-300 LUX">Dim (1–300 LUX)</option>
@@ -96,18 +98,18 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="f-view">Pilot View</label>
+            <label for="f-view" data-i18n="view">Pilot View</label>
             <select id="f-view">
               <option value="LINE OF SIGHT" selected>Line of Sight</option>
               <option value="INTERFACE ONLY">Interface Only (Mandatory VO)</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="f-windAvg">Wind Avg (MPH)</label>
+            <label for="f-windAvg" data-i18n="windAvg">Wind Avg (MPH)</label>
             <input id="f-windAvg" type="number" inputmode="decimal" placeholder="0" />
           </div>
           <div class="form-field">
-            <label for="f-windGust">Wind Gusts (MPH)</label>
+            <label for="f-windGust" data-i18n="windGust">Wind Gusts (MPH)</label>
             <input id="f-windGust" type="number" inputmode="decimal" placeholder="0" />
           </div>
         </div>
@@ -138,11 +140,11 @@
   <footer class="bottom-bar">
     <div class="bottom-scores">
       <div class="score-pill">
-        <span>Alignment</span>
+        <span data-i18n="alignment">Alignment</span>
         <strong id="total-align">0 / 100</strong>
       </div>
       <div id="acuity-pill" class="score-pill hidden">
-        <span>Acuity</span>
+        <span data-i18n="acuity">Acuity</span>
         <strong id="total-acuity">0 / 100</strong>
       </div>
     </div>
@@ -156,16 +158,23 @@
   <div id="modal" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Saved Sheets &amp; Export</h3>
+        <h3 data-i18n="modalTitle">Saved Flights &amp; Google Sheet</h3>
         <button id="btn-close-modal" class="btn-sm btn-reset" type="button">Close</button>
       </div>
+      <div class="form-field full" style="margin-bottom: 12px;">
+        <label for="f-webhook">Google Apps Script Webhook URL (Optional for 1-tap Sheet Sync)</label>
+        <input id="f-webhook" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
       <div class="export-actions">
-        <button id="btn-export-csv" class="btn-full btn-primary" type="button">Export CSV</button>
+        <button id="btn-save-sheet" class="btn-full btn-primary" type="button">Save Flight to Google Sheet</button>
+        <button id="btn-save-snapshot" class="btn-full" type="button">Save to Phone History</button>
+        <button id="btn-export-csv" class="btn-full" type="button">Export CSV</button>
         <button id="btn-export-json" class="btn-full" type="button">Export JSON</button>
         <button id="btn-print" class="btn-full" type="button">Print / Save PDF</button>
-        <button id="btn-save-snapshot" class="btn-full" type="button">Save to History</button>
+        <a class="btn-full" href="https://docs.google.com/spreadsheets/d/1aBA_WG3c-oW0D0pIHpfBynfvZOdmbOhU6UBRkr7NA3Q/edit" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">Open Google Sheet ↗</a>
       </div>
-      <h4 style="margin: 0 0 8px; font-size: 13px; color: var(--muted);">SAVED HISTORY (THIS PHONE)</h4>
+      <div id="sync-status" style="font-size:12px;color:var(--primary);margin-bottom:10px;"></div>
+      <h4 style="margin: 0 0 8px; font-size: 13px; color: var(--muted);" data-i18n="savedHistory">SAVED HISTORY (THIS PHONE)</h4>
       <div id="saved-list"></div>
     </div>
   </div>

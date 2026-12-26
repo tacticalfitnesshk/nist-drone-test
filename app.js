@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'nist_mobile_current_v1';
 const HISTORY_KEY = 'nist_mobile_history_v1';
+const WEBHOOK_KEY = 'nist_mobile_webhook_v1';
 
 const META_FIELDS = [
   'lastName', 'firstName', 'org', 'make', 'model',
@@ -7,13 +8,94 @@ const META_FIELDS = [
   'bucket', 'spacing', 'visibility', 'view', 'windAvg', 'windGust'
 ];
 
+const I18N = {
+  en: {
+    appTitle: 'NIST Drone Score Sheet',
+    langBtn: '繁中',
+    newBtn: '+ New',
+    menuBtn: 'Save / Sheet',
+    acuityBtn: '+ Acuity',
+    metaSummary: 'Pilot & Environment Details',
+    lastName: 'Pilot Last Name',
+    firstName: 'Pilot First Name',
+    org: 'Pilot Organization',
+    make: 'Drone Make',
+    model: 'Drone Model',
+    facility: 'Facility Location',
+    date: 'Date',
+    team: 'Team #',
+    proctor: 'Proctor Name',
+    bucket: 'Bucket Diam.',
+    spacing: 'Lane Spacing (S)',
+    visibility: 'Visibility',
+    view: 'Pilot View',
+    windAvg: 'Wind Avg (MPH)',
+    windGust: 'Wind Gusts (MPH)',
+    alignment: 'Alignment',
+    acuity: 'Acuity',
+    acuityGaps: 'Acuity Gaps (1 pt each)',
+    start: 'Start',
+    pause: 'Pause',
+    reset: 'Reset',
+    pass: 'PASS',
+    fail: 'FAIL',
+    modalTitle: 'Saved Flights & Google Sheet',
+    savedHistory: 'SAVED HISTORY (THIS PHONE)',
+    saveSheet: 'Save Flight to Google Sheet',
+    savePhone: 'Save to Phone History',
+    exportCsv: 'Export CSV',
+    exportJson: 'Export JSON',
+    printPdf: 'Print / Save PDF'
+  },
+  zh: {
+    appTitle: 'NIST 無人機評分表',
+    langBtn: 'EN',
+    newBtn: '+ 新增',
+    menuBtn: '儲存 / 試算表',
+    acuityBtn: '+ 視力辨識',
+    metaSummary: '飛手與環境資料',
+    lastName: '飛手姓氏',
+    firstName: '飛手名字',
+    org: '所屬機構 / 團隊',
+    make: '無人機品牌',
+    model: '無人機型號',
+    facility: '場地位置',
+    date: '日期',
+    team: '隊伍編號',
+    proctor: '監考官姓名',
+    bucket: '桶直徑',
+    spacing: '航道間距 (S)',
+    visibility: '能見度',
+    view: '飛手視角',
+    windAvg: '平均風速 (MPH)',
+    windGust: '陣風風速 (MPH)',
+    alignment: '對準度 (Alignment)',
+    acuity: '視力辨識 (Acuity)',
+    acuityGaps: '缺口方向辨識 (每項 1 分)',
+    start: '開始',
+    pause: '暫停',
+    reset: '重設',
+    pass: '及格 PASS',
+    fail: '不及格 FAIL',
+    modalTitle: '已儲存飛行與 Google 試算表',
+    savedHistory: '本機儲存紀錄',
+    saveSheet: '儲存飛行至 Google 試算表',
+    savePhone: '儲存至本機紀錄',
+    exportCsv: '匯出 CSV',
+    exportJson: '匯出 JSON',
+    printPdf: '列印 / 儲存 PDF'
+  }
+};
+
 let state = loadState();
 let timerInterval = null;
 
 function defaultState() {
   return {
+    lang: 'en',
     levelId: 'level1',
     activeTestIdx: 0,
+    forceAcuity: false,
     meta: {
       date: new Date().toISOString().slice(0, 10),
       bucket: '8 IN (20 CM)',
@@ -21,10 +103,9 @@ function defaultState() {
       visibility: 'LIGHTED 300+ LUX',
       view: 'LINE OF SIGHT'
     },
-    // scores[testId][step] = { align: number | boolean[], gaps: boolean[] }
     scores: {},
-    timers: {}, // timers[testId] = seconds
-    results: {} // results[testId] = 'PASS' | 'FAIL' | null
+    timers: {},
+    results: {}
   };
 }
 
@@ -42,6 +123,10 @@ function saveState() {
   } catch (e) {}
 }
 
+function t(key) {
+  return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+}
+
 function getSheet() {
   return NIST_SHEETS[state.levelId] || NIST_SHEETS.level1;
 }
@@ -52,8 +137,11 @@ function getTest() {
   return sheet.tests[state.activeTestIdx];
 }
 
+function isAcuityEnabled() {
+  return getSheet().hasAcuity || state.forceAcuity;
+}
+
 function init() {
-  // Bind level selector
   const levelSelect = document.getElementById('level-select');
   levelSelect.value = state.levelId;
   levelSelect.addEventListener('change', (e) => {
@@ -64,7 +152,18 @@ function init() {
     render();
   });
 
-  // Bind metadata toggle
+  document.getElementById('btn-lang').addEventListener('click', () => {
+    state.lang = state.lang === 'en' ? 'zh' : 'en';
+    saveState();
+    render();
+  });
+
+  document.getElementById('btn-acuity-toggle').addEventListener('click', () => {
+    state.forceAcuity = !state.forceAcuity;
+    saveState();
+    render();
+  });
+
   document.getElementById('meta-toggle').addEventListener('click', () => {
     const body = document.getElementById('meta-body');
     const arrow = document.getElementById('meta-arrow');
@@ -72,7 +171,6 @@ function init() {
     arrow.textContent = isHidden ? '▼' : '▲';
   });
 
-  // Bind metadata inputs
   META_FIELDS.forEach((field) => {
     const el = document.getElementById(`f-${field}`);
     if (!el) return;
@@ -84,21 +182,28 @@ function init() {
     });
   });
 
-  // Timer controls
+  const webhookEl = document.getElementById('f-webhook');
+  webhookEl.value = localStorage.getItem(WEBHOOK_KEY) || '';
+  webhookEl.addEventListener('input', (e) => {
+    localStorage.setItem(WEBHOOK_KEY, e.target.value.trim());
+  });
+
   document.getElementById('btn-timer-toggle').addEventListener('click', toggleTimer);
   document.getElementById('btn-timer-reset').addEventListener('click', resetTimer);
-
-  // Pass / Fail buttons
   document.getElementById('btn-pass').addEventListener('click', () => setResult('PASS'));
   document.getElementById('btn-fail').addEventListener('click', () => setResult('FAIL'));
 
-  // New Sheet
   document.getElementById('btn-new').addEventListener('click', () => {
-    if (confirm('Start a fresh score sheet? Current unsaved changes will be cleared.')) {
+    const msg = state.lang === 'zh'
+      ? '確定要開新評分表？目前未儲存的資料將會清除。'
+      : 'Start a fresh score sheet? Current unsaved changes will be cleared.';
+    if (confirm(msg)) {
       stopTimer();
       const keepProctor = state.meta.proctor || '';
       const keepFacility = state.meta.facility || '';
+      const keepLang = state.lang;
       state = defaultState();
+      state.lang = keepLang;
       state.meta.proctor = keepProctor;
       state.meta.facility = keepFacility;
       saveState();
@@ -111,14 +216,15 @@ function init() {
     }
   });
 
-  // Modal controls
   document.getElementById('btn-menu').addEventListener('click', () => {
     renderHistory();
+    document.getElementById('sync-status').textContent = '';
     document.getElementById('modal').classList.remove('hidden');
   });
   document.getElementById('btn-close-modal').addEventListener('click', () => {
     document.getElementById('modal').classList.add('hidden');
   });
+  document.getElementById('btn-save-sheet').addEventListener('click', saveToGoogleSheet);
   document.getElementById('btn-save-snapshot').addEventListener('click', saveToHistory);
   document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
   document.getElementById('btn-export-json').addEventListener('click', exportJSON);
@@ -130,15 +236,39 @@ function init() {
   render();
 }
 
+function applyTranslations() {
+  document.getElementById('app-title').textContent = t('appTitle');
+  document.getElementById('btn-lang').textContent = t('langBtn');
+  document.getElementById('btn-new').textContent = t('newBtn');
+  document.getElementById('btn-menu').textContent = t('menuBtn');
+  document.getElementById('btn-acuity-toggle').textContent = t('acuityBtn');
+  document.getElementById('btn-timer-reset').textContent = t('reset');
+  document.getElementById('btn-pass').textContent = t('pass');
+  document.getElementById('btn-fail').textContent = t('fail');
+  document.getElementById('btn-save-sheet').textContent = t('saveSheet');
+  document.getElementById('btn-save-snapshot').textContent = t('savePhone');
+  document.getElementById('btn-export-csv').textContent = t('exportCsv');
+  document.getElementById('btn-export-json').textContent = t('exportJson');
+  document.getElementById('btn-print').textContent = t('printPdf');
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    if (key) el.textContent = t(key);
+  });
+}
+
 function updateMetaSummary() {
   const name = [state.meta.firstName, state.meta.lastName].filter(Boolean).join(' ');
   const drone = [state.meta.make, state.meta.model].filter(Boolean).join(' ');
-  const parts = [name || 'Pilot Details', drone].filter(Boolean);
+  const parts = [name || t('metaSummary'), drone].filter(Boolean);
   document.getElementById('meta-summary').textContent = parts.join(' • ');
 }
 
 function render() {
+  applyTranslations();
   updateMetaSummary();
+  const acBtn = document.getElementById('btn-acuity-toggle');
+  acBtn.classList.toggle('active', isAcuityEnabled());
   renderTabs();
   renderTestBanner();
   renderRows();
@@ -149,11 +279,11 @@ function renderTabs() {
   const sheet = getSheet();
   const container = document.getElementById('test-tabs');
   container.innerHTML = '';
-  sheet.tests.forEach((t, idx) => {
+  sheet.tests.forEach((tItem, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `tab-btn ${idx === state.activeTestIdx ? 'active' : ''}`;
-    btn.textContent = t.name;
+    btn.textContent = tItem.name;
     btn.addEventListener('click', () => {
       stopTimer();
       state.activeTestIdx = idx;
@@ -178,13 +308,14 @@ function renderRows() {
   container.innerHTML = '';
 
   const testScores = state.scores[test.id] || {};
+  const showAcuity = isAcuityEnabled();
+  const defaultGaps = ['T', 'TR', 'R', 'BR', 'B', 'BL', 'L', 'TL'];
 
   test.rows.forEach((row) => {
     const rowData = testScores[row.step] || {};
     const card = document.createElement('div');
     card.className = 'row-card';
 
-    // Top header
     const top = document.createElement('div');
     top.className = 'row-top';
     top.innerHTML = `
@@ -196,17 +327,15 @@ function renderRows() {
     `;
     card.appendChild(top);
 
-    // Alignment section
     const alignLabel = document.createElement('div');
     alignLabel.className = 'score-section-label';
-    alignLabel.textContent = 'Alignment';
+    alignLabel.textContent = t('alignment');
     card.appendChild(alignLabel);
 
     const btnGroup = document.createElement('div');
     btnGroup.className = 'btn-group';
 
     if (sheet.id === 'level1') {
-      // Level 1 has 1pt per bucket (either 1 or 2 buckets per step)
       const selectedArr = Array.isArray(rowData.align) ? rowData.align : [];
       row.points.forEach((pt, i) => {
         const lbl = row.labels ? row.labels[i] : row.bucket;
@@ -226,7 +355,6 @@ function renderRows() {
         btnGroup.appendChild(btn);
       });
     } else {
-      // Level 2 & 3: 5 pts (Unbroken), 1 pt (Broken), 0 pts (Miss)
       [5, 1, 0].forEach((val) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -245,20 +373,20 @@ function renderRows() {
     }
     card.appendChild(btnGroup);
 
-    // Acuity section (Level 3 only)
-    if (sheet.hasAcuity && row.gaps) {
+    if (showAcuity) {
+      const gapsList = row.gaps || defaultGaps;
       const acWrap = document.createElement('div');
       acWrap.className = 'acuity-wrap';
       const acLabel = document.createElement('div');
       acLabel.className = 'score-section-label';
-      acLabel.textContent = 'Acuity Gaps (1 pt each)';
+      acLabel.textContent = t('acuityGaps');
       acWrap.appendChild(acLabel);
 
       const gapGroup = document.createElement('div');
       gapGroup.className = 'btn-group';
       const selGaps = Array.isArray(rowData.gaps) ? rowData.gaps : [];
 
-      row.gaps.forEach((g, idx) => {
+      gapsList.forEach((g, idx) => {
         const gBtn = document.createElement('button');
         gBtn.type = 'button';
         gBtn.className = `gap-btn ${selGaps[idx] ? 'selected' : ''}`;
@@ -304,7 +432,7 @@ function calcTestTotals(sheet, test) {
     } else {
       if (typeof r.align === 'number') align += r.align;
     }
-    if (sheet.hasAcuity && Array.isArray(r.gaps)) {
+    if (Array.isArray(r.gaps)) {
       r.gaps.forEach((checked) => {
         if (checked) acuity += 1;
       });
@@ -320,9 +448,10 @@ function updateTotals() {
 
   document.getElementById('total-align').textContent = `${align} / ${test.maxAlign}`;
   const acPill = document.getElementById('acuity-pill');
-  if (sheet.hasAcuity) {
+  if (isAcuityEnabled()) {
     acPill.classList.remove('hidden');
-    document.getElementById('total-acuity').textContent = `${acuity} / ${test.maxAcuity}`;
+    const maxAc = test.maxAcuity || test.rows.length * 5;
+    document.getElementById('total-acuity').textContent = `${acuity} / ${maxAc}`;
   } else {
     acPill.classList.add('hidden');
   }
@@ -339,7 +468,6 @@ function setResult(val) {
   updateTotals();
 }
 
-// Timer functions
 function updateTimerDisplay() {
   const test = getTest();
   const secs = state.timers[test.id] || 0;
@@ -347,7 +475,7 @@ function updateTimerDisplay() {
   const s = String(secs % 60).padStart(2, '0');
   document.getElementById('timer-display').textContent = `${m}:${s}`;
   const btn = document.getElementById('btn-timer-toggle');
-  btn.textContent = timerInterval ? 'Pause' : 'Start';
+  btn.textContent = timerInterval ? t('pause') : t('start');
   btn.className = `btn-sm ${timerInterval ? 'btn-stop' : 'btn-start'}`;
 }
 
@@ -381,7 +509,57 @@ function resetTimer() {
   updateTimerDisplay();
 }
 
-// History & Export
+async function saveToGoogleSheet() {
+  const statusEl = document.getElementById('sync-status');
+  const webhook = (localStorage.getItem(WEBHOOK_KEY) || '').trim();
+  const sheet = getSheet();
+  const test = getTest();
+  const { align, acuity } = calcTestTotals(sheet, test);
+  const pilot = [state.meta.firstName, state.meta.lastName].filter(Boolean).join(' ') || 'Unnamed Pilot';
+  const drone = [state.meta.make, state.meta.model].filter(Boolean).join(' ');
+
+  const payload = {
+    timestamp: new Date().toISOString(),
+    level: sheet.title,
+    test: test.name,
+    pilot,
+    org: state.meta.org || '',
+    drone,
+    facility: state.meta.facility || '',
+    date: state.meta.date || '',
+    team: state.meta.team || '',
+    proctor: state.meta.proctor || '',
+    timeSeconds: state.timers[test.id] || 0,
+    align,
+    maxAlign: test.maxAlign,
+    acuity: isAcuityEnabled() ? acuity : '',
+    maxAcuity: isAcuityEnabled() ? (test.maxAcuity || test.rows.length * 5) : '',
+    result: state.results[test.id] || ''
+  };
+
+  saveToHistory();
+
+  if (!webhook) {
+    statusEl.textContent = state.lang === 'zh'
+      ? '已儲存至本機！若要自動同步至 Google 試算表，請貼上 Apps Script Webhook 網址或使用「匯出 CSV」。'
+      : 'Saved to phone! To auto-sync to Google Sheet, paste your Apps Script Webhook URL above or use Export CSV.';
+    return;
+  }
+
+  statusEl.textContent = state.lang === 'zh' ? '正在傳送至 Google 試算表...' : 'Sending to Google Sheet...';
+  try {
+    await fetch(webhook, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    statusEl.textContent = state.lang === 'zh' ? '✓ 已傳送至 Google 試算表！' : '✓ Sent to Google Sheet!';
+  } catch (err) {
+    statusEl.textContent = 'Sync failed: ' + err.message;
+  }
+}
+
 function saveToHistory() {
   const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
   const snapshot = {
@@ -451,22 +629,22 @@ function exportCSV() {
   const lines = [
     ['Level', 'Test', 'Pilot', 'Org', 'Drone', 'Time(s)', 'Alignment', 'MaxAlign', 'Acuity', 'MaxAcuity', 'Result'].join(',')
   ];
-  sheet.tests.forEach((t) => {
-    const { align, acuity } = calcTestTotals(sheet, t);
-    const secs = state.timers[t.id] || 0;
-    const res = state.results[t.id] || '';
+  sheet.tests.forEach((tItem) => {
+    const { align, acuity } = calcTestTotals(sheet, tItem);
+    const secs = state.timers[tItem.id] || 0;
+    const res = state.results[tItem.id] || '';
     const drone = [state.meta.make, state.meta.model].filter(Boolean).join(' ');
     lines.push([
       `"${sheet.title}"`,
-      `"${t.name}"`,
+      `"${tItem.name}"`,
       `"${pilot}"`,
       `"${state.meta.org || ''}"`,
       `"${drone}"`,
       secs,
       align,
-      t.maxAlign,
-      sheet.hasAcuity ? acuity : '',
-      sheet.hasAcuity ? t.maxAcuity : '',
+      tItem.maxAlign,
+      isAcuityEnabled() ? acuity : '',
+      isAcuityEnabled() ? (tItem.maxAcuity || tItem.rows.length * 5) : '',
       res
     ].join(','));
   });
