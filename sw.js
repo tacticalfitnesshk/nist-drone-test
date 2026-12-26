@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nist-scoresheet-v2';
+const CACHE_NAME = 'nist-scoresheet-v3';
 const ASSETS = [
   './',
   './index.html',

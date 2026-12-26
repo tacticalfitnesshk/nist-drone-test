@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'nist_mobile_current_v1';
 const HISTORY_KEY = 'nist_mobile_history_v1';
 const WEBHOOK_KEY = 'nist_mobile_webhook_v1';
+const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwMXk8_jH2RZToO-rcylgjGXgzA4cuhfVhFF3L2QUWZT1tzS7HKTJomQMkRhEdY_Po/exec';
 
 const META_FIELDS = [
   'lastName', 'firstName', 'org', 'make', 'model',
@@ -183,7 +184,7 @@ function init() {
   });
 
   const webhookEl = document.getElementById('f-webhook');
-  webhookEl.value = localStorage.getItem(WEBHOOK_KEY) || '';
+  webhookEl.value = localStorage.getItem(WEBHOOK_KEY) || DEFAULT_WEBHOOK_URL;
   webhookEl.addEventListener('input', (e) => {
     localStorage.setItem(WEBHOOK_KEY, e.target.value.trim());
   });
@@ -511,7 +512,7 @@ function resetTimer() {
 
 async function saveToGoogleSheet() {
   const statusEl = document.getElementById('sync-status');
-  const webhook = (localStorage.getItem(WEBHOOK_KEY) || '').trim();
+  const webhook = (localStorage.getItem(WEBHOOK_KEY) || DEFAULT_WEBHOOK_URL).trim();
   const sheet = getSheet();
   const test = getTest();
   const { align, acuity } = calcTestTotals(sheet, test);
